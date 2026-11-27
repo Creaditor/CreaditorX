@@ -66,6 +66,7 @@ tokenProvider: async ({ forceRefresh } = {}) => {
 | `EMBED_TOKEN_SECRET` | Same value as `EMBED_TOKEN_SECRET` in the Creaditor API. Without it every AI request is refused. |
 | `EMBED_ALLOWED_ORIGINS` | Comma-separated partner sites allowed to show CreaditorX in an iframe, e.g. `https://panel.sendmsg.co.il`. |
 | `ANTHROPIC_API_KEY` | Key for the AI. |
+| `CREADITOR_API_URL` | Creaditor API address (e.g. `https://api.creaditor.ai`). Projects are saved there, per user, through `/v1/creaditorx/projects`. |
 
 ## Local testing
 

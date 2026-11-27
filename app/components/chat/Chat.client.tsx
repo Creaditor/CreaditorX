@@ -63,7 +63,7 @@ export function Chat() {
 
 interface ChatProps {
   initialMessages: Message[];
-  storeMessageHistory: (messages: Message[]) => Promise<void>;
+  storeMessageHistory: (messages: Message[], options?: { final?: boolean }) => Promise<void>;
 }
 
 export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProps) => {
@@ -104,7 +104,8 @@ export const ChatImpl = memo(({ initialMessages, storeMessageHistory }: ChatProp
     parseMessages(messages, isLoading);
 
     if (messages.length > initialMessages.length) {
-      storeMessageHistory(messages).catch((error) => toast.error(error.message));
+      // batch saves while the AI is still writing; save the finished state right away
+      storeMessageHistory(messages, { final: !isLoading }).catch((error) => toast.error(error.message));
     }
   }, [messages, isLoading, parseMessages]);
 

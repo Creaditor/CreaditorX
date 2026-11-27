@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import { Dialog, DialogButton, DialogDescription, DialogRoot, DialogTitle } from '~/components/ui/Dialog';
 import { ThemeSwitch } from '~/components/ui/ThemeSwitch';
 import { useI18n } from '~/lib/i18n';
-import { db, deleteById, getAll, chatId, type ChatHistoryItem } from '~/lib/persistence';
+import { chatId, deleteProject, listProjects, type ChatHistoryItem } from '~/lib/persistence';
 import { menuOpenStore } from '~/lib/stores/menu';
 import { cubicEasingFn } from '~/utils/easings';
 import { logger } from '~/utils/logger';
@@ -26,35 +26,35 @@ export function Menu() {
   const close = useCallback(() => menuOpenStore.set(false), []);
 
   const loadEntries = useCallback(() => {
-    if (db) {
-      getAll(db)
-        .then((list) => list.filter((item) => item.urlId && item.description))
-        .then(setList)
-        .catch((error) => toast.error(error.message));
-    }
-  }, []);
+    listProjects()
+      // projects get their name from the first build; skip ones that never got that far
+      .then((list) => list.filter((item) => item.description))
+      .then(setList)
+      .catch((error) => {
+        logger.error(error);
+        toast.error(t('menu.loadFailed'));
+      });
+  }, [t]);
 
   const deleteItem = useCallback(
     (event: React.UIEvent, item: ChatHistoryItem) => {
       event.preventDefault();
 
-      if (db) {
-        deleteById(db, item.id)
-          .then(() => {
-            loadEntries();
+      deleteProject(item.id)
+        .then(() => {
+          loadEntries();
 
-            if (chatId.get() === item.id) {
-              // hard page navigation to clear the stores
-              window.location.href = localizeHref('/');
-            }
-          })
-          .catch((error) => {
-            toast.error(t('menu.deleteFailed'));
-            logger.error(error);
-          });
-      }
+          if (chatId.get() === item.id) {
+            // hard page navigation to clear the stores
+            window.location.href = localizeHref('/');
+          }
+        })
+        .catch((error) => {
+          toast.error(t('menu.deleteFailed'));
+          logger.error(error);
+        });
     },
-    [t, localizeHref],
+    [t, localizeHref, loadEntries],
   );
 
   const closeDialog = () => {
@@ -138,7 +138,7 @@ export function Menu() {
                       <HistoryItem
                         key={item.id}
                         item={item}
-                        href={localizeHref(`/chat/${item.urlId}`)}
+                        href={localizeHref(`/chat/${item.urlId ?? item.id}`)}
                         deleteLabel={t('menu.deleteLabel')}
                         onDelete={() => setDialogContent({ type: 'delete', item })}
                       />

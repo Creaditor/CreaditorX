@@ -54,7 +54,8 @@ export const he: Messages = {
   'prompt.stop': 'עצירה',
 
   'chat.error': 'משהו השתבש. נא לנסות שוב.',
-  'chat.historyUnavailable': 'אי אפשר לשמור את הפרויקטים שלך בדפדפן הזה.',
+  'chat.historyUnavailable': 'לא הצלחנו לשמור את הפרויקט. אם תעזבו את הדף, ייתכן שהשינויים האחרונים יאבדו.',
+  'chat.loadFailed': 'לא הצלחנו לפתוח את הפרויקט. נא לנסות שוב.',
 
   'menu.newProject': 'פרויקט חדש',
   'menu.title': 'הפרויקטים שלי',
@@ -66,6 +67,7 @@ export const he: Messages = {
   'menu.cancel': 'ביטול',
   'menu.delete': 'מחיקה',
   'menu.deleteFailed': 'לא הצלחנו למחוק את הפרויקט.',
+  'menu.loadFailed': 'לא הצלחנו לטעון את הפרויקטים שלך. נא לנסות שוב.',
   'date.today': 'היום',
   'date.yesterday': 'אתמול',
   'date.last30Days': '30 הימים האחרונים',

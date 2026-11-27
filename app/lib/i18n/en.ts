@@ -60,7 +60,8 @@ export const en = {
   'prompt.stop': 'Stop',
 
   'chat.error': 'Something went wrong. Please try again.',
-  'chat.historyUnavailable': 'Your projects cannot be saved in this browser.',
+  'chat.historyUnavailable': "We couldn't save your project. Your latest changes may be lost if you leave this page.",
+  'chat.loadFailed': "We couldn't open this project. Please try again.",
 
   'menu.newProject': 'New project',
   'menu.title': 'My projects',
@@ -72,6 +73,7 @@ export const en = {
   'menu.cancel': 'Cancel',
   'menu.delete': 'Delete',
   'menu.deleteFailed': "We couldn't delete the project.",
+  'menu.loadFailed': "We couldn't load your projects. Please try again.",
   'date.today': 'Today',
   'date.yesterday': 'Yesterday',
   'date.last30Days': 'Last 30 days',

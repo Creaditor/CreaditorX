@@ -1,160 +1,103 @@
 import type { Message } from 'ai';
-import { createScopedLogger } from '~/utils/logger';
+import { authFetch } from '~/lib/auth/auth-fetch.client';
 import type { ChatHistoryItem } from './useChatHistory';
 
-const logger = createScopedLogger('ChatHistory');
+/**
+ * Projects live on the server (Creaditor API, through /api/projects), tied to the
+ * signed-in Creaditor user, so they follow the user to any device and browser.
+ */
 
-// this is used at the top level and never rejects
-export async function openDatabase(): Promise<IDBDatabase | undefined> {
-  return new Promise((resolve) => {
-    const request = indexedDB.open('boltHistory', 1);
-
-    request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
-      const db = (event.target as IDBOpenDBRequest).result;
-
-      if (!db.objectStoreNames.contains('chats')) {
-        const store = db.createObjectStore('chats', { keyPath: 'id' });
-        store.createIndex('id', 'id', { unique: true });
-        store.createIndex('urlId', 'urlId', { unique: true });
-      }
-    };
-
-    request.onsuccess = (event: Event) => {
-      resolve((event.target as IDBOpenDBRequest).result);
-    };
-
-    request.onerror = (event: Event) => {
-      resolve(undefined);
-      logger.error((event.target as IDBOpenDBRequest).error);
-    };
-  });
+interface ProjectSummary {
+  projectId: string;
+  urlId?: string;
+  description?: string;
+  updatedAt: string;
 }
 
-export async function getAll(db: IDBDatabase): Promise<ChatHistoryItem[]> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('chats', 'readonly');
-    const store = transaction.objectStore('chats');
-    const request = store.getAll();
-
-    request.onsuccess = () => resolve(request.result as ChatHistoryItem[]);
-    request.onerror = () => reject(request.error);
-  });
+interface ProjectWithMessages extends ProjectSummary {
+  messages: Message[];
 }
 
-export async function setMessages(
-  db: IDBDatabase,
+export class ProjectStorageError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await authFetch(`/api/projects${path}`, init);
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
+    throw new ProjectStorageError(body.error || body.message || response.statusText, response.status);
+  }
+
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+function toItem(project: ProjectSummary, messages: Message[] = []): ChatHistoryItem {
+  return {
+    id: project.projectId,
+    urlId: project.urlId,
+    description: project.description,
+    messages,
+    timestamp: project.updatedAt,
+  };
+}
+
+/** A new, unique project id. */
+export function newProjectId() {
+  return crypto.randomUUID();
+}
+
+/** The user's projects, newest first (without their messages). */
+export async function listProjects(): Promise<ChatHistoryItem[]> {
+  const { results } = await request<{ results: ProjectSummary[] }>('');
+
+  return results.map((project) => toItem(project));
+}
+
+/** One project, by its id or its readable urlId; undefined if it does not exist. */
+export async function getProject(ref: string): Promise<ChatHistoryItem | undefined> {
+  try {
+    const project = await request<ProjectWithMessages>(`/${encodeURIComponent(ref)}`);
+    return toItem(project, project.messages);
+  } catch (error) {
+    if (error instanceof ProjectStorageError && error.status === 404) {
+      return undefined;
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Saves a project. Returns the urlId the server settled on: the first wanted urlId,
+ * or a numbered one ("salon-2") if the user already has a project with that urlId.
+ */
+export async function saveProject(
   id: string,
   messages: Message[],
   urlId?: string,
   description?: string,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('chats', 'readwrite');
-    const store = transaction.objectStore('chats');
-
-    const request = store.put({
-      id,
-      messages,
-      urlId,
-      description,
-      timestamp: new Date().toISOString(),
-    });
-
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
+): Promise<{ urlId?: string }> {
+  const project = await request<ProjectSummary>(`/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages: messages.map(toStoredMessage), urlId, description }),
   });
+
+  return { urlId: project.urlId };
 }
 
-export async function getMessages(db: IDBDatabase, id: string): Promise<ChatHistoryItem> {
-  return (await getMessagesById(db, id)) || (await getMessagesByUrlId(db, id));
+export async function deleteProject(id: string): Promise<void> {
+  await request<void>(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export async function getMessagesByUrlId(db: IDBDatabase, id: string): Promise<ChatHistoryItem> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('chats', 'readonly');
-    const store = transaction.objectStore('chats');
-    const index = store.index('urlId');
-    const request = index.get(id);
-
-    request.onsuccess = () => resolve(request.result as ChatHistoryItem);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-export async function getMessagesById(db: IDBDatabase, id: string): Promise<ChatHistoryItem> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('chats', 'readonly');
-    const store = transaction.objectStore('chats');
-    const request = store.get(id);
-
-    request.onsuccess = () => resolve(request.result as ChatHistoryItem);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-export async function deleteById(db: IDBDatabase, id: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('chats', 'readwrite');
-    const store = transaction.objectStore('chats');
-    const request = store.delete(id);
-
-    request.onsuccess = () => resolve(undefined);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-export async function getNextId(db: IDBDatabase): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('chats', 'readonly');
-    const store = transaction.objectStore('chats');
-    const request = store.getAllKeys();
-
-    request.onsuccess = () => {
-      const highestId = request.result.reduce((cur, acc) => Math.max(+cur, +acc), 0);
-      resolve(String(+highestId + 1));
-    };
-
-    request.onerror = () => reject(request.error);
-  });
-}
-
-export async function getUrlId(db: IDBDatabase, id: string): Promise<string> {
-  const idList = await getUrlIds(db);
-
-  if (!idList.includes(id)) {
-    return id;
-  } else {
-    let i = 2;
-
-    while (idList.includes(`${id}-${i}`)) {
-      i++;
-    }
-
-    return `${id}-${i}`;
-  }
-}
-
-async function getUrlIds(db: IDBDatabase): Promise<string[]> {
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('chats', 'readonly');
-    const store = transaction.objectStore('chats');
-    const idList: string[] = [];
-
-    const request = store.openCursor();
-
-    request.onsuccess = (event: Event) => {
-      const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
-
-      if (cursor) {
-        idList.push(cursor.value.urlId);
-        cursor.continue();
-      } else {
-        resolve(idList);
-      }
-    };
-
-    request.onerror = () => {
-      reject(request.error);
-    };
-  });
+/** Keeps the fields needed to replay a conversation; drops anything not serializable. */
+function toStoredMessage({ id, role, content, createdAt }: Message) {
+  return { id, role, content, ...(createdAt ? { createdAt: new Date(createdAt).toISOString() } : {}) };
 }
