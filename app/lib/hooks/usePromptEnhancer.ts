@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { authFetch } from '~/lib/auth/auth-fetch.client';
 import { createScopedLogger } from '~/utils/logger';
 
 const logger = createScopedLogger('usePromptEnhancement');
@@ -16,7 +17,7 @@ export function usePromptEnhancer() {
     setEnhancingPrompt(true);
     setPromptEnhanced(false);
 
-    const response = await fetch('/api/enhancer', {
+    const response = await authFetch('/api/enhancer', {
       method: 'POST',
       body: JSON.stringify({
         message: input,

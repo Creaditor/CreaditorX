@@ -1,0 +1,101 @@
+/**
+ * CreaditorX embed script for partner products (SendMsg, ...).
+ *
+ * See docs/EMBEDDING.md for how to use it. The token is handed to the iframe with
+ * postMessage, only to the CreaditorX origin, and never put in a URL.
+ */
+(function () {
+  'use strict';
+
+  var MESSAGE = {
+    READY: 'creaditorx:ready',
+    TOKEN_REQUEST: 'creaditorx:token-request',
+    TOKEN: 'creaditorx:token',
+    TOKEN_ERROR: 'creaditorx:token-error',
+  };
+
+  function resolveContainer(container) {
+    var element = typeof container === 'string' ? document.querySelector(container) : container;
+
+    if (!element) {
+      throw new Error('CreaditorX: container not found');
+    }
+
+    return element;
+  }
+
+  function mount(options) {
+    if (!options || !options.url || typeof options.tokenProvider !== 'function') {
+      throw new Error('CreaditorX.mount needs { container, url, tokenProvider }');
+    }
+
+    var container = resolveContainer(options.container);
+    var appUrl = new URL(options.url, window.location.href);
+    var appOrigin = appUrl.origin;
+
+    var iframe = document.createElement('iframe');
+    iframe.src = appUrl.href;
+    iframe.title = options.title || 'CreaditorX';
+    iframe.allow = 'clipboard-read; clipboard-write';
+    iframe.style.width = '100%';
+    iframe.style.height = '100%';
+    iframe.style.border = '0';
+
+    function send(message) {
+      if (iframe.contentWindow) {
+        iframe.contentWindow.postMessage(message, appOrigin);
+      }
+    }
+
+    function deliverToken(forceRefresh) {
+      Promise.resolve()
+        .then(() => {
+          return options.tokenProvider({ forceRefresh: !!forceRefresh });
+        })
+        .then((token) => {
+          if (typeof token !== 'string' || !token) {
+            throw new Error('tokenProvider returned no token');
+          }
+
+          send({ type: MESSAGE.TOKEN, token });
+        })
+        .catch((error) => {
+          send({ type: MESSAGE.TOKEN_ERROR, message: 'We could not sign you in. Please refresh the page.' });
+
+          if (typeof options.onError === 'function') {
+            options.onError(error);
+          } else if (window.console) {
+            console.error('CreaditorX:', error);
+          }
+        });
+    }
+
+    function onMessage(event) {
+      // only listen to our own iframe, served from the expected origin
+      if (event.source !== iframe.contentWindow || event.origin !== appOrigin) {
+        return;
+      }
+
+      var data = event.data || {};
+
+      if (data.type === MESSAGE.READY) {
+        deliverToken(false);
+      } else if (data.type === MESSAGE.TOKEN_REQUEST) {
+        deliverToken(!!data.forceRefresh);
+      }
+    }
+
+    window.addEventListener('message', onMessage);
+    container.appendChild(iframe);
+
+    return {
+      iframe,
+      destroy() {
+        window.removeEventListener('message', onMessage);
+        iframe.remove();
+      },
+    };
+  }
+
+  window.CreaditorX = { mount };
+})();

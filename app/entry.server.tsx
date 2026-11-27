@@ -1,78 +1,68 @@
-import type { AppLoadContext, EntryContext } from '@remix-run/cloudflare';
+import { PassThrough } from 'node:stream';
+import { createReadableStreamFromReadable, type AppLoadContext, type EntryContext } from '@remix-run/node';
 import { RemixServer } from '@remix-run/react';
 import { isbot } from 'isbot';
-import { renderToReadableStream } from 'react-dom/server';
+import { renderToPipeableStream } from 'react-dom/server';
 import { renderHeadToString } from 'remix-island';
 import { Head } from './root';
+import { applySecurityHeaders } from '~/lib/.server/security-headers';
 import { themeStore } from '~/lib/stores/theme';
 
-export default async function handleRequest(
+const ABORT_DELAY = 30_000;
+
+export default function handleRequest(
   request: Request,
   responseStatusCode: number,
   responseHeaders: Headers,
   remixContext: EntryContext,
   _loadContext: AppLoadContext,
 ) {
-  const readable = await renderToReadableStream(<RemixServer context={remixContext} url={request.url} />, {
-    signal: request.signal,
-    onError(error: unknown) {
-      console.error(error);
-      responseStatusCode = 500;
-    },
-  });
+  // bots get the fully rendered page; browsers get it streamed as soon as the shell is ready
+  const waitForAll = isbot(request.headers.get('user-agent') || '');
 
-  const body = new ReadableStream({
-    start(controller) {
-      const head = renderHeadToString({ request, remixContext, Head });
+  return new Promise<Response>((resolve, reject) => {
+    let shellRendered = false;
 
-      controller.enqueue(
-        new Uint8Array(
-          new TextEncoder().encode(
-            `<!DOCTYPE html><html lang="en" data-theme="${themeStore.value}"><head>${head}</head><body><div id="root" class="w-full h-full">`,
-          ),
-        ),
-      );
+    const { pipe, abort } = renderToPipeableStream(<RemixServer context={remixContext} url={request.url} />, {
+      [waitForAll ? 'onAllReady' : 'onShellReady']() {
+        shellRendered = true;
 
-      const reader = readable.getReader();
+        const head = renderHeadToString({ request, remixContext, Head });
+        const body = new PassThrough();
 
-      function read() {
-        reader
-          .read()
-          .then(({ done, value }) => {
-            if (done) {
-              controller.enqueue(new Uint8Array(new TextEncoder().encode(`</div></body></html>`)));
-              controller.close();
+        body.write(
+          `<!DOCTYPE html><html lang="en" data-theme="${themeStore.value}"><head>${head}</head><body><div id="root" class="w-full h-full">`,
+        );
 
-              return;
-            }
+        const tail = new PassThrough();
+        tail.on('end', () => body.end('</div></body></html>'));
+        tail.pipe(body, { end: false });
 
-            controller.enqueue(value);
-            read();
-          })
-          .catch((error) => {
-            controller.error(error);
-            readable.cancel();
-          });
-      }
-      read();
-    },
+        responseHeaders.set('Content-Type', 'text/html; charset=utf-8');
+        applySecurityHeaders(responseHeaders);
 
-    cancel() {
-      readable.cancel();
-    },
-  });
+        resolve(
+          new Response(createReadableStreamFromReadable(body), {
+            headers: responseHeaders,
+            status: responseStatusCode,
+          }),
+        );
 
-  if (isbot(request.headers.get('user-agent') || '')) {
-    await readable.allReady;
-  }
+        pipe(tail);
+      },
+      onShellError(error: unknown) {
+        reject(error);
+      },
+      onError(error: unknown) {
+        responseStatusCode = 500;
 
-  responseHeaders.set('Content-Type', 'text/html');
+        // errors after the shell is sent are already reflected in the stream; just log them
+        if (shellRendered) {
+          console.error(error);
+        }
+      },
+    });
 
-  responseHeaders.set('Cross-Origin-Embedder-Policy', 'require-corp');
-  responseHeaders.set('Cross-Origin-Opener-Policy', 'same-origin');
-
-  return new Response(body, {
-    headers: responseHeaders,
-    status: responseStatusCode,
+    setTimeout(abort, ABORT_DELAY);
   });
 }
