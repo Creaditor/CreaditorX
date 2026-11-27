@@ -1,3 +1,4 @@
+import { useI18n } from '~/lib/i18n';
 import { useLoaderData, useNavigate } from '@remix-run/react';
 import { useState, useEffect } from 'react';
 import { atom } from 'nanostores';
@@ -23,6 +24,7 @@ export const description = atom<string | undefined>(undefined);
 
 export function useChatHistory() {
   const navigate = useNavigate();
+  const { t, localizeHref } = useI18n();
   const { id: mixedId } = useLoaderData<{ id?: string }>();
 
   const [initialMessages, setInitialMessages] = useState<Message[]>([]);
@@ -34,7 +36,7 @@ export function useChatHistory() {
       setReady(true);
 
       if (persistenceEnabled) {
-        toast.error(`Chat persistence is unavailable`);
+        toast.error(t('chat.historyUnavailable'));
       }
 
       return;
@@ -49,7 +51,7 @@ export function useChatHistory() {
             description.set(storedMessages.description);
             chatId.set(storedMessages.id);
           } else {
-            navigate(`/`, { replace: true });
+            navigate(localizeHref('/'), { replace: true });
           }
 
           setReady(true);

@@ -1,10 +1,11 @@
 $zIndexMax: 999;
 
-.z-logo {
+/* the projects panel has its own title bar, so it covers the header */
+.z-sidebar {
   z-index: $zIndexMax - 1;
 }
 
-.z-sidebar {
+.z-logo {
   z-index: $zIndexMax - 2;
 }
 

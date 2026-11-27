@@ -1,41 +1,49 @@
 import { useStore } from '@nanostores/react';
 import { ClientOnly } from 'remix-utils/client-only';
+import { useI18n } from '~/lib/i18n';
+import { ChatDescription } from '~/lib/persistence/ChatDescription.client';
+import { authStore } from '~/lib/stores/auth';
 import { chatStore } from '~/lib/stores/chat';
+import { menuOpenStore } from '~/lib/stores/menu';
 import { classNames } from '~/utils/classNames';
 import { HeaderActionButtons } from './HeaderActionButtons.client';
-import { ChatDescription } from '~/lib/persistence/ChatDescription.client';
 
 export function Header() {
   const chat = useStore(chatStore);
+  const { status } = useStore(authStore);
+  const { t, localizeHref } = useI18n();
 
   return (
     <header
       className={classNames(
-        'flex items-center bg-bolt-elements-background-depth-1 p-5 border-b h-[var(--header-height)]',
+        'flex items-center gap-3 bg-bolt-elements-background-depth-1 px-4 border-b h-[var(--header-height)]',
         {
           'border-transparent': !chat.started,
           'border-bolt-elements-borderColor': chat.started,
         },
       )}
     >
-      <div className="flex items-center gap-2 z-logo text-bolt-elements-textPrimary cursor-pointer">
-        <div className="i-ph:sidebar-simple-duotone text-xl" />
-        <a href="/" className="text-2xl font-semibold text-accent flex items-center">
-          <span className="i-bolt:logo-text?mask w-[46px] inline-block" />
-        </a>
-      </div>
-      <span className="flex-1 px-4 truncate text-center text-bolt-elements-textPrimary">
+      {/* projects belong to a signed-in user, so the button waits for sign-in */}
+      {status === 'ready' && (
+        <button
+          type="button"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary hover:bg-bolt-elements-item-backgroundActive transition-theme z-logo"
+          onClick={() => menuOpenStore.set(!menuOpenStore.get())}
+        >
+          <span className="i-ph:folders text-lg" aria-hidden="true" />
+          <span className="hidden sm:inline">{t('header.projects')}</span>
+        </button>
+      )}
+      <a href={localizeHref('/')} className="flex items-center gap-2 z-logo shrink-0" aria-label={t('header.home')}>
+        <img src="/logo.svg" alt="" width={28} height={28} />
+        <span className="text-lg font-semibold tracking-tight text-bolt-elements-textPrimary" dir="ltr">
+          Creaditor<span className="text-accent-600">X</span>
+        </span>
+      </a>
+      <span className="flex-1 truncate text-center text-bolt-elements-textSecondary">
         <ClientOnly>{() => <ChatDescription />}</ClientOnly>
       </span>
-      {chat.started && (
-        <ClientOnly>
-          {() => (
-            <div className="mr-1">
-              <HeaderActionButtons />
-            </div>
-          )}
-        </ClientOnly>
-      )}
+      {chat.started && <ClientOnly>{() => <HeaderActionButtons />}</ClientOnly>}
     </header>
   );
 }

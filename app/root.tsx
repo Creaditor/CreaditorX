@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react';
-import type { LinksFunction } from '@remix-run/node';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from '@remix-run/react';
+import { json, type LinksFunction, type LoaderFunctionArgs } from '@remix-run/node';
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLoaderData } from '@remix-run/react';
 import tailwindReset from '@unocss/reset/tailwind-compat.css?url';
 import { themeStore } from './lib/stores/theme';
 import { stripIndents } from './utils/stripIndent';
@@ -11,6 +11,8 @@ import reactToastifyStyles from 'react-toastify/dist/ReactToastify.css?url';
 import globalStyles from './styles/index.scss?url';
 import xtermStyles from '@xterm/xterm/css/xterm.css?url';
 import interFont from '@fontsource-variable/inter/index.css?url';
+import heeboFont from '@fontsource-variable/heebo/index.css?url';
+import { detectLocale, I18nProvider, normalizeLocale } from './lib/i18n';
 
 import 'virtual:uno.css';
 
@@ -27,7 +29,17 @@ export const links: LinksFunction = () => [
 
   // served from our own server, no request to Google Fonts
   { rel: 'stylesheet', href: interFont },
+  { rel: 'stylesheet', href: heeboFont },
 ];
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const url = new URL(request.url);
+
+  return json({
+    locale: detectLocale(url, request.headers.get('Accept-Language')),
+    explicitLocale: Boolean(normalizeLocale(url.searchParams.get('lang'))),
+  });
+}
 
 const inlineThemeCode = stripIndents`
   setTutorialKitTheme();
@@ -70,5 +82,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  const { locale, explicitLocale } = useLoaderData<typeof loader>();
+
+  return (
+    <I18nProvider locale={locale} explicit={explicitLocale}>
+      <Outlet />
+    </I18nProvider>
+  );
 }

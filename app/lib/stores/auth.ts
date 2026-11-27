@@ -18,7 +18,16 @@ export interface AuthState {
   embedOrigin?: string;
   userId?: string;
   expiresAt?: number;
-  error?: string;
+
+  /** why sign-in failed; shown to the user in their language */
+  error?: AuthError;
 }
+
+/**
+ * - timeout: the partner page never answered
+ * - notAllowed: the token may not be used on this site
+ * - partner: the partner page could not produce a token
+ */
+export type AuthError = 'timeout' | 'notAllowed' | 'partner';
 
 export const authStore = map<AuthState>({ status: 'connecting' });

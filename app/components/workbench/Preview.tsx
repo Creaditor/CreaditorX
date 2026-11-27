@@ -1,53 +1,32 @@
 import { useStore } from '@nanostores/react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { IconButton } from '~/components/ui/IconButton';
+import { useI18n } from '~/lib/i18n';
 import { workbenchStore } from '~/lib/stores/workbench';
+import { classNames } from '~/utils/classNames';
 import { PortDropdown } from './PortDropdown';
+
+type Device = 'desktop' | 'mobile';
 
 export const Preview = memo(() => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const [activePreviewIndex, setActivePreviewIndex] = useState(0);
   const [isPortDropdownOpen, setIsPortDropdownOpen] = useState(false);
+  const [device, setDevice] = useState<Device>('desktop');
   const hasSelectedPreview = useRef(false);
   const previews = useStore(workbenchStore.previews);
+  const artifacts = useStore(workbenchStore.artifacts);
   const activePreview = previews[activePreviewIndex];
+  const { t } = useI18n();
 
-  const [url, setUrl] = useState('');
   const [iframeUrl, setIframeUrl] = useState<string | undefined>();
 
+  // something was requested but the preview is not running yet
+  const isStarting = !activePreview && Object.keys(artifacts).length > 0;
+
   useEffect(() => {
-    if (!activePreview) {
-      setUrl('');
-      setIframeUrl(undefined);
-
-      return;
-    }
-
-    const { baseUrl } = activePreview;
-
-    setUrl(baseUrl);
-    setIframeUrl(baseUrl);
-  }, [activePreview, iframeUrl]);
-
-  const validateUrl = useCallback(
-    (value: string) => {
-      if (!activePreview) {
-        return false;
-      }
-
-      const { baseUrl } = activePreview;
-
-      if (value === baseUrl) {
-        return true;
-      } else if (value.startsWith(baseUrl)) {
-        return ['/', '?', '#'].includes(value.charAt(baseUrl.length));
-      }
-
-      return false;
-    },
-    [activePreview],
-  );
+    setIframeUrl(activePreview?.baseUrl);
+  }, [activePreview]);
 
   const findMinPortIndex = useCallback(
     (minIndex: number, preview: { port: number }, index: number, array: { port: number }[]) => {
@@ -76,31 +55,28 @@ export const Preview = memo(() => {
       {isPortDropdownOpen && (
         <div className="z-iframe-overlay w-full h-full absolute" onClick={() => setIsPortDropdownOpen(false)} />
       )}
-      <div className="bg-bolt-elements-background-depth-2 p-2 flex items-center gap-1.5">
-        <IconButton icon="i-ph:arrow-clockwise" onClick={reloadPreview} />
-        <div
-          className="flex items-center gap-1 flex-grow bg-bolt-elements-preview-addressBar-background border border-bolt-elements-borderColor text-bolt-elements-preview-addressBar-text rounded-full px-3 py-1 text-sm hover:bg-bolt-elements-preview-addressBar-backgroundHover hover:focus-within:bg-bolt-elements-preview-addressBar-backgroundActive focus-within:bg-bolt-elements-preview-addressBar-backgroundActive
-        focus-within-border-bolt-elements-borderColorActive focus-within:text-bolt-elements-preview-addressBar-textActive"
-        >
-          <input
-            ref={inputRef}
-            className="w-full bg-transparent outline-none"
-            type="text"
-            value={url}
-            onChange={(event) => {
-              setUrl(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && validateUrl(url)) {
-                setIframeUrl(url);
-
-                if (inputRef.current) {
-                  inputRef.current.blur();
-                }
-              }
-            }}
+      <div className="bg-bolt-elements-background-depth-2 px-2 py-1.5 flex items-center gap-1">
+        <IconButton
+          icon="i-ph:arrow-clockwise"
+          title={t('preview.reload')}
+          disabled={!activePreview}
+          onClick={reloadPreview}
+        />
+        <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-bolt-elements-background-depth-1" role="group">
+          <DeviceButton
+            icon="i-ph:desktop"
+            label={t('preview.desktop')}
+            active={device === 'desktop'}
+            onClick={() => setDevice('desktop')}
+          />
+          <DeviceButton
+            icon="i-ph:device-mobile"
+            label={t('preview.mobile')}
+            active={device === 'mobile'}
+            onClick={() => setDevice('mobile')}
           />
         </div>
+        <div className="flex-1" />
         {previews.length > 1 && (
           <PortDropdown
             activePreviewIndex={activePreviewIndex}
@@ -111,14 +87,69 @@ export const Preview = memo(() => {
             previews={previews}
           />
         )}
+        <IconButton
+          icon="i-ph:arrow-square-out"
+          title={t('preview.openNewTab')}
+          disabled={!iframeUrl}
+          onClick={() => {
+            if (iframeUrl) {
+              window.open(iframeUrl, '_blank', 'noopener');
+            }
+          }}
+        />
       </div>
-      <div className="flex-1 border-t border-bolt-elements-borderColor">
+      <div className="flex-1 flex justify-center overflow-auto border-t border-bolt-elements-borderColor bg-bolt-elements-background-depth-3">
         {activePreview ? (
-          <iframe ref={iframeRef} className="border-none w-full h-full bg-white" src={iframeUrl} />
+          <iframe
+            ref={iframeRef}
+            title={t('header.app')}
+            className={classNames('border-none bg-white transition-[width] duration-200', {
+              'w-full h-full': device === 'desktop',
+              'w-[390px] max-w-full h-full my-4 rounded-2xl shadow-lg': device === 'mobile',
+            })}
+            src={iframeUrl}
+          />
         ) : (
-          <div className="flex w-full h-full justify-center items-center bg-white">No preview available</div>
+          <div className="flex flex-col w-full h-full justify-center items-center gap-3 p-6 text-center bg-bolt-elements-background-depth-1">
+            <div
+              className={classNames(
+                'text-4xl text-bolt-elements-item-contentAccent',
+                isStarting ? 'i-svg-spinners:90-ring-with-bg' : 'i-ph:magic-wand',
+              )}
+              aria-hidden="true"
+            />
+            <div className="text-lg font-medium text-bolt-elements-textPrimary">
+              {isStarting ? t('preview.starting') : t('preview.emptyTitle')}
+            </div>
+            {!isStarting && <p className="max-w-xs text-bolt-elements-textSecondary">{t('preview.emptyBody')}</p>}
+          </div>
         )}
       </div>
     </div>
   );
 });
+
+interface DeviceButtonProps {
+  icon: string;
+  label: string;
+  active: boolean;
+  onClick: VoidFunction;
+}
+
+function DeviceButton({ icon, label, active, onClick }: DeviceButtonProps) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      className={classNames('flex items-center justify-center w-8 h-7 rounded-md transition-theme', {
+        'bg-bolt-elements-item-backgroundAccent text-bolt-elements-item-contentAccent': active,
+        'text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary': !active,
+      })}
+      onClick={onClick}
+    >
+      <span className={classNames(icon, 'text-lg')} aria-hidden="true" />
+    </button>
+  );
+}

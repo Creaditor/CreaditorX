@@ -2,8 +2,8 @@ import type { Message } from 'ai';
 import React, { type RefCallback } from 'react';
 import { ClientOnly } from 'remix-utils/client-only';
 import { Menu } from '~/components/sidebar/Menu.client';
-import { IconButton } from '~/components/ui/IconButton';
 import { Workbench } from '~/components/workbench/Workbench.client';
+import { useI18n, type MessageKey } from '~/lib/i18n';
 import { classNames } from '~/utils/classNames';
 import { Messages } from './Messages.client';
 import { SendButton } from './SendButton.client';
@@ -27,15 +27,17 @@ interface BaseChatProps {
   enhancePrompt?: () => void;
 }
 
-const EXAMPLE_PROMPTS = [
-  { text: 'Build a todo app in React using Tailwind' },
-  { text: 'Build a simple blog using Astro' },
-  { text: 'Create a cookie consent form using Material UI' },
-  { text: 'Make a space invaders game' },
-  { text: 'How do I center a div?' },
+/** Starting points written the way a business owner would describe them. */
+const IDEAS: Array<{ id: string; icon: string }> = [
+  { id: 'business', icon: 'i-ph:storefront' },
+  { id: 'booking', icon: 'i-ph:calendar-check' },
+  { id: 'menu', icon: 'i-ph:fork-knife' },
+  { id: 'event', icon: 'i-ph:ticket' },
+  { id: 'shop', icon: 'i-ph:shopping-bag' },
+  { id: 'calculator', icon: 'i-ph:calculator' },
 ];
 
-const TEXTAREA_MIN_HEIGHT = 76;
+const TEXTAREA_MIN_HEIGHT = 84;
 
 export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
   (
@@ -57,7 +59,9 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
     },
     ref,
   ) => {
-    const TEXTAREA_MAX_HEIGHT = chatStarted ? 400 : 200;
+    const TEXTAREA_MAX_HEIGHT = chatStarted ? 320 : 220;
+    const hasInput = input.trim().length > 0;
+    const { t } = useI18n();
 
     return (
       <div
@@ -70,15 +74,15 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
       >
         <ClientOnly>{() => <Menu />}</ClientOnly>
         <div ref={scrollRef} className="flex overflow-y-auto w-full h-full">
-          <div className={classNames(styles.Chat, 'flex flex-col flex-grow min-w-[var(--chat-min-width)] h-full')}>
+          <div
+            className={classNames(styles.Chat, 'flex flex-col flex-grow basis-0 min-w-[var(--chat-min-width)] h-full')}
+          >
             {!chatStarted && (
-              <div id="intro" className="mt-[26vh] max-w-chat mx-auto">
-                <h1 className="text-5xl text-center font-bold text-bolt-elements-textPrimary mb-2">
-                  Where ideas begin
+              <div id="intro" className="mt-[14vh] max-w-3xl mx-auto px-6 text-center">
+                <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-bolt-elements-textPrimary mb-3">
+                  {t('home.title')}
                 </h1>
-                <p className="mb-4 text-center text-bolt-elements-textSecondary">
-                  Bring ideas to life in seconds or get help on existing projects.
-                </p>
+                <p className="text-lg text-bolt-elements-textSecondary">{t('home.subtitle')}</p>
               </div>
             )}
             <div
@@ -91,7 +95,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                   return chatStarted ? (
                     <Messages
                       ref={messageRef}
-                      className="flex flex-col w-full flex-1 max-w-chat px-4 pb-6 mx-auto z-1"
+                      className="flex flex-col w-full flex-1 max-w-chat px-2 pb-6 mx-auto z-1"
                       messages={messages}
                       isStreaming={isStreaming}
                     />
@@ -103,14 +107,14 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                   'sticky bottom-0': chatStarted,
                 })}
               >
-                <div
-                  className={classNames(
-                    'shadow-sm border border-bolt-elements-borderColor bg-bolt-elements-prompt-background backdrop-filter backdrop-blur-[8px] rounded-lg overflow-hidden',
-                  )}
-                >
+                <div className="shadow-sm border border-bolt-elements-borderColor focus-within:border-bolt-elements-borderColorActive bg-bolt-elements-prompt-background backdrop-filter backdrop-blur-[8px] rounded-xl overflow-hidden transition-theme">
+                  <label htmlFor="prompt" className="sr-only">
+                    {chatStarted ? t('prompt.labelChat') : t('prompt.labelStart')}
+                  </label>
                   <textarea
+                    id="prompt"
                     ref={textareaRef}
-                    className={`w-full pl-4 pt-4 pr-16 focus:outline-none resize-none text-md text-bolt-elements-textPrimary placeholder-bolt-elements-textTertiary bg-transparent`}
+                    className="w-full px-4 pt-4 focus:outline-none resize-none text-md text-bolt-elements-textPrimary placeholder-bolt-elements-textTertiary bg-transparent"
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') {
                         if (event.shiftKey) {
@@ -130,74 +134,81 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                       minHeight: TEXTAREA_MIN_HEIGHT,
                       maxHeight: TEXTAREA_MAX_HEIGHT,
                     }}
-                    placeholder="How can Bolt help you today?"
+                    placeholder={chatStarted ? t('prompt.placeholderChat') : t('prompt.placeholderStart')}
                     translate="no"
                   />
-                  <ClientOnly>
-                    {() => (
-                      <SendButton
-                        show={input.length > 0 || isStreaming}
-                        isStreaming={isStreaming}
-                        onClick={(event) => {
-                          if (isStreaming) {
-                            handleStop?.();
-                            return;
-                          }
+                  <div className="flex items-center justify-between gap-2 px-3 pb-3">
+                    <button
+                      type="button"
+                      title={t('prompt.improveHint')}
+                      disabled={!hasInput || enhancingPrompt}
+                      className={classNames(
+                        'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm transition-theme disabled:opacity-40 disabled:cursor-not-allowed',
+                        promptEnhanced
+                          ? 'text-bolt-elements-item-contentAccent bg-bolt-elements-item-backgroundAccent'
+                          : 'text-bolt-elements-textSecondary enabled:hover:text-bolt-elements-textPrimary enabled:hover:bg-bolt-elements-item-backgroundActive',
+                      )}
+                      onClick={() => enhancePrompt?.()}
+                    >
+                      {enhancingPrompt ? (
+                        <>
+                          <span className="i-svg-spinners:90-ring-with-bg text-base" aria-hidden="true" />
+                          {t('prompt.improving')}
+                        </>
+                      ) : (
+                        <>
+                          <span className="i-bolt:stars text-base" aria-hidden="true" />
+                          {promptEnhanced ? t('prompt.improved') : t('prompt.improve')}
+                        </>
+                      )}
+                    </button>
+                    <ClientOnly>
+                      {() => (
+                        <SendButton
+                          label={chatStarted ? t('prompt.send') : t('prompt.build')}
+                          stopLabel={t('prompt.stop')}
+                          disabled={!hasInput}
+                          isStreaming={isStreaming}
+                          onClick={(event) => {
+                            if (isStreaming) {
+                              handleStop?.();
+                              return;
+                            }
 
-                          sendMessage?.(event);
-                        }}
-                      />
-                    )}
-                  </ClientOnly>
-                  <div className="flex justify-between text-sm p-4 pt-2">
-                    <div className="flex gap-1 items-center">
-                      <IconButton
-                        title="Enhance prompt"
-                        disabled={input.length === 0 || enhancingPrompt}
-                        className={classNames({
-                          'opacity-100!': enhancingPrompt,
-                          'text-bolt-elements-item-contentAccent! pr-1.5 enabled:hover:bg-bolt-elements-item-backgroundAccent!':
-                            promptEnhanced,
-                        })}
-                        onClick={() => enhancePrompt?.()}
-                      >
-                        {enhancingPrompt ? (
-                          <>
-                            <div className="i-svg-spinners:90-ring-with-bg text-bolt-elements-loader-progress text-xl"></div>
-                            <div className="ml-1.5">Enhancing prompt...</div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="i-bolt:stars text-xl"></div>
-                            {promptEnhanced && <div className="ml-1.5">Prompt enhanced</div>}
-                          </>
-                        )}
-                      </IconButton>
-                    </div>
-                    {input.length > 3 ? (
-                      <div className="text-xs text-bolt-elements-textTertiary">
-                        Use <kbd className="kdb">Shift</kbd> + <kbd className="kdb">Return</kbd> for a new line
-                      </div>
-                    ) : null}
+                            sendMessage?.(event);
+                          }}
+                        />
+                      )}
+                    </ClientOnly>
                   </div>
                 </div>
                 <div className="bg-bolt-elements-background-depth-1 pb-6">{/* Ghost Element */}</div>
               </div>
             </div>
             {!chatStarted && (
-              <div id="examples" className="relative w-full max-w-xl mx-auto mt-8 flex justify-center">
-                <div className="flex flex-col space-y-2 [mask-image:linear-gradient(to_bottom,black_0%,transparent_180%)] hover:[mask-image:none]">
-                  {EXAMPLE_PROMPTS.map((examplePrompt, index) => {
+              <div id="examples" className="w-full max-w-4xl mx-auto px-6 pb-12">
+                <h2 className="text-sm font-medium text-bolt-elements-textSecondary mb-3">{t('home.ideasHeading')}</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {IDEAS.map((idea) => {
+                    const title = t(`idea.${idea.id}.title` as MessageKey);
+                    const prompt = t(`idea.${idea.id}.prompt` as MessageKey);
+
                     return (
                       <button
-                        key={index}
+                        key={idea.id}
+                        type="button"
+                        title={prompt}
                         onClick={(event) => {
-                          sendMessage?.(event, examplePrompt.text);
+                          sendMessage?.(event, prompt);
                         }}
-                        className="group flex items-center w-full gap-2 justify-center bg-transparent text-bolt-elements-textTertiary hover:text-bolt-elements-textPrimary transition-theme"
+                        className="group flex flex-col items-start gap-2 p-4 text-start rounded-xl border border-bolt-elements-borderColor bg-bolt-elements-background-depth-1 hover:border-bolt-elements-borderColorActive hover:bg-bolt-elements-item-backgroundAccent transition-theme"
                       >
-                        {examplePrompt.text}
-                        <div className="i-ph:arrow-bend-down-left" />
+                        <span
+                          className={classNames(idea.icon, 'text-2xl text-bolt-elements-item-contentAccent')}
+                          aria-hidden="true"
+                        />
+                        <span className="font-medium text-bolt-elements-textPrimary">{title}</span>
+                        <span className="text-sm text-bolt-elements-textSecondary line-clamp-2">{prompt}</span>
                       </button>
                     );
                   })}

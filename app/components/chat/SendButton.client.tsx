@@ -1,33 +1,41 @@
-import { AnimatePresence, cubicBezier, motion } from 'framer-motion';
+import { classNames } from '~/utils/classNames';
 
 interface SendButtonProps {
-  show: boolean;
+  disabled?: boolean;
   isStreaming?: boolean;
+  label: string;
+  stopLabel: string;
   onClick?: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void;
 }
 
-const customEasingFn = cubicBezier(0.4, 0, 0.2, 1);
-
-export function SendButton({ show, isStreaming, onClick }: SendButtonProps) {
+/** Always visible, clearly labeled main action of the prompt box. */
+export function SendButton({ disabled = false, isStreaming = false, label, stopLabel, onClick }: SendButtonProps) {
   return (
-    <AnimatePresence>
-      {show ? (
-        <motion.button
-          className="absolute flex justify-center items-center top-[18px] right-[22px] p-1 bg-accent-500 hover:brightness-94 color-white rounded-md w-[34px] h-[34px] transition-theme"
-          transition={{ ease: customEasingFn, duration: 0.17 }}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 10 }}
-          onClick={(event) => {
-            event.preventDefault();
-            onClick?.(event);
-          }}
-        >
-          <div className="text-lg">
-            {!isStreaming ? <div className="i-ph:arrow-right"></div> : <div className="i-ph:stop-circle-bold"></div>}
-          </div>
-        </motion.button>
-      ) : null}
-    </AnimatePresence>
+    <button
+      type="button"
+      disabled={disabled && !isStreaming}
+      className={classNames(
+        'flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-theme',
+        isStreaming
+          ? 'bg-bolt-elements-button-secondary-background text-bolt-elements-button-secondary-text hover:bg-bolt-elements-button-secondary-backgroundHover'
+          : 'bg-bolt-elements-button-primary-background text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover disabled:opacity-40 disabled:cursor-not-allowed',
+      )}
+      onClick={(event) => {
+        event.preventDefault();
+        onClick?.(event);
+      }}
+    >
+      {isStreaming ? (
+        <>
+          <span className="i-ph:stop-circle-bold text-base" aria-hidden="true" />
+          {stopLabel}
+        </>
+      ) : (
+        <>
+          {label}
+          <span className="i-ph:arrow-right-bold text-base rtl:-scale-x-100" aria-hidden="true" />
+        </>
+      )}
+    </button>
   );
 }

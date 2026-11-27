@@ -34,6 +34,7 @@ The token lives only in memory. It is never written to a URL, cookie, or browser
       const r = await fetch('/your/mint-endpoint', { method: 'POST', body: JSON.stringify({ forceRefresh }) });
       return (await r.json()).token;
     },
+    lang: 'he', // optional: interface language ('en' or 'he'); defaults to the browser language
     onError: (error) => console.error(error), // optional
   });
 </script>

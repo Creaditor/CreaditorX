@@ -14,5 +14,23 @@ body {
 }
 
 body {
-  font-family: 'Inter Variable', system-ui, sans-serif;
+  /* Heebo covers Hebrew letters, which Inter does not have */
+  font-family: 'Inter Variable', 'Heebo Variable', system-ui, sans-serif;
+}
+
+/* code always reads left to right, also inside Hebrew text */
+pre,
+code,
+kbd {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/*
+ * Buttons start see-through and take the surrounding text color, so a button only shows
+ * a background when it asks for one (the browser default is a grey box, wrong in dark mode).
+ */
+button {
+  background-color: transparent;
+  color: inherit;
 }

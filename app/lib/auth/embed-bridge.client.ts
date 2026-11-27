@@ -73,7 +73,7 @@ function handleMessage(event: MessageEvent) {
     // the browser guarantees event.origin, so a token leaked to another site is useless there
     if (allowed.length > 0 && !allowed.includes(origin)) {
       logger.warn(`Token is not allowed on ${origin}`);
-      authStore.set({ status: 'error', error: 'This site is not allowed to open CreaditorX.' });
+      authStore.set({ status: 'error', error: 'notAllowed' });
       settlePending(undefined);
 
       return;
@@ -94,12 +94,7 @@ function handleMessage(event: MessageEvent) {
   }
 
   if (type === EMBED_MESSAGE.TOKEN_ERROR) {
-    const message = (event.data as { message?: unknown }).message;
-
-    authStore.set({
-      status: 'error',
-      error: typeof message === 'string' && message ? message : 'We could not sign you in.',
-    });
+    authStore.set({ status: 'error', error: 'partner' });
     settlePending(undefined);
   }
 }
@@ -150,7 +145,7 @@ export function startEmbedBridge() {
 
   setTimeout(() => {
     if (authStore.get().status === 'connecting') {
-      authStore.set({ status: 'error', error: 'We could not connect to your account. Please reload the page.' });
+      authStore.set({ status: 'error', error: 'timeout' });
       settlePending(undefined);
     }
   }, CONNECT_TIMEOUT_MS);

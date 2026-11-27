@@ -17,3 +17,8 @@
 .Chat {
   opacity: 1;
 }
+
+/* in right-to-left languages the chat slides out to the other side */
+:global([dir='rtl']) .BaseChat[data-chat-visible='false'] .Chat {
+  transform: translateX(50%);
+}

@@ -6,6 +6,7 @@ import { renderToPipeableStream } from 'react-dom/server';
 import { renderHeadToString } from 'remix-island';
 import { Head } from './root';
 import { applySecurityHeaders } from '~/lib/.server/security-headers';
+import { detectLocale, getDirection } from '~/lib/i18n/locales';
 import { themeStore } from '~/lib/stores/theme';
 
 const ABORT_DELAY = 30_000;
@@ -19,6 +20,7 @@ export default function handleRequest(
 ) {
   // bots get the fully rendered page; browsers get it streamed as soon as the shell is ready
   const waitForAll = isbot(request.headers.get('user-agent') || '');
+  const locale = detectLocale(new URL(request.url), request.headers.get('Accept-Language'));
 
   return new Promise<Response>((resolve, reject) => {
     let shellRendered = false;
@@ -31,7 +33,7 @@ export default function handleRequest(
         const body = new PassThrough();
 
         body.write(
-          `<!DOCTYPE html><html lang="en" data-theme="${themeStore.value}"><head>${head}</head><body><div id="root" class="w-full h-full">`,
+          `<!DOCTYPE html><html lang="${locale}" dir="${getDirection(locale)}" data-theme="${themeStore.value}"><head>${head}</head><body><div id="root" class="w-full h-full">`,
         );
 
         const tail = new PassThrough();

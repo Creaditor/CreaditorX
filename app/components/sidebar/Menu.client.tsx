@@ -1,42 +1,29 @@
-import { motion, type Variants } from 'framer-motion';
+import { useStore } from '@nanostores/react';
+import { he as hebrewDates } from 'date-fns/locale';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Dialog, DialogButton, DialogDescription, DialogRoot, DialogTitle } from '~/components/ui/Dialog';
 import { ThemeSwitch } from '~/components/ui/ThemeSwitch';
+import { useI18n } from '~/lib/i18n';
 import { db, deleteById, getAll, chatId, type ChatHistoryItem } from '~/lib/persistence';
+import { menuOpenStore } from '~/lib/stores/menu';
 import { cubicEasingFn } from '~/utils/easings';
 import { logger } from '~/utils/logger';
 import { HistoryItem } from './HistoryItem';
 import { binDates } from './date-binning';
 
-const menuVariants = {
-  closed: {
-    opacity: 0,
-    visibility: 'hidden',
-    left: '-150px',
-    transition: {
-      duration: 0.2,
-      ease: cubicEasingFn,
-    },
-  },
-  open: {
-    opacity: 1,
-    visibility: 'initial',
-    left: 0,
-    transition: {
-      duration: 0.2,
-      ease: cubicEasingFn,
-    },
-  },
-} satisfies Variants;
-
 type DialogContent = { type: 'delete'; item: ChatHistoryItem } | null;
 
+/** "My projects" side panel. Opens from the header button. */
 export function Menu() {
   const menuRef = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<ChatHistoryItem[]>([]);
-  const [open, setOpen] = useState(false);
+  const open = useStore(menuOpenStore);
   const [dialogContent, setDialogContent] = useState<DialogContent>(null);
+  const { t, dir, locale, localizeHref } = useI18n();
+
+  const close = useCallback(() => menuOpenStore.set(false), []);
 
   const loadEntries = useCallback(() => {
     if (db) {
@@ -47,25 +34,28 @@ export function Menu() {
     }
   }, []);
 
-  const deleteItem = useCallback((event: React.UIEvent, item: ChatHistoryItem) => {
-    event.preventDefault();
+  const deleteItem = useCallback(
+    (event: React.UIEvent, item: ChatHistoryItem) => {
+      event.preventDefault();
 
-    if (db) {
-      deleteById(db, item.id)
-        .then(() => {
-          loadEntries();
+      if (db) {
+        deleteById(db, item.id)
+          .then(() => {
+            loadEntries();
 
-          if (chatId.get() === item.id) {
-            // hard page navigation to clear the stores
-            window.location.pathname = '/';
-          }
-        })
-        .catch((error) => {
-          toast.error('Failed to delete conversation');
-          logger.error(error);
-        });
-    }
-  }, []);
+            if (chatId.get() === item.id) {
+              // hard page navigation to clear the stores
+              window.location.href = localizeHref('/');
+            }
+          })
+          .catch((error) => {
+            toast.error(t('menu.deleteFailed'));
+            logger.error(error);
+          });
+      }
+    },
+    [t, localizeHref],
+  );
 
   const closeDialog = () => {
     setDialogContent(null);
@@ -77,95 +67,118 @@ export function Menu() {
     }
   }, [open]);
 
+  // close on Escape
   useEffect(() => {
-    const enterThreshold = 40;
-    const exitThreshold = 40;
-
-    function onMouseMove(event: MouseEvent) {
-      if (event.pageX < enterThreshold) {
-        setOpen(true);
-      }
-
-      if (menuRef.current && event.clientX > menuRef.current.getBoundingClientRect().right + exitThreshold) {
-        setOpen(false);
-      }
+    if (!open) {
+      return undefined;
     }
 
-    window.addEventListener('mousemove', onMouseMove);
-
-    return () => {
-      window.removeEventListener('mousemove', onMouseMove);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && dialogContent === null) {
+        close();
+      }
     };
-  }, []);
+
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, dialogContent]);
+
+  // slide in from the start side: left in English, right in Hebrew
+  const offset = dir === 'rtl' ? 40 : -40;
 
   return (
-    <motion.div
-      ref={menuRef}
-      initial="closed"
-      animate={open ? 'open' : 'closed'}
-      variants={menuVariants}
-      className="flex flex-col side-menu fixed top-0 w-[350px] h-full bg-bolt-elements-background-depth-2 border-r rounded-r-3xl border-bolt-elements-borderColor z-sidebar shadow-xl shadow-bolt-elements-sidebar-dropdownShadow text-sm"
-    >
-      <div className="flex items-center h-[var(--header-height)]">{/* Placeholder */}</div>
-      <div className="flex-1 flex flex-col h-full w-full overflow-hidden">
-        <div className="p-4">
-          <a
-            href="/"
-            className="flex gap-2 items-center bg-bolt-elements-sidebar-buttonBackgroundDefault text-bolt-elements-sidebar-buttonText hover:bg-bolt-elements-sidebar-buttonBackgroundHover rounded-md p-2 transition-theme"
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            className="fixed inset-0 z-sidebar bg-black/20"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={close}
+            aria-hidden="true"
+          />
+          <motion.nav
+            ref={menuRef}
+            aria-label={t('menu.title')}
+            initial={{ opacity: 0, x: offset }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: offset }}
+            transition={{ duration: 0.2, ease: cubicEasingFn }}
+            className="flex flex-col fixed top-0 start-0 w-[340px] max-w-[90vw] h-full bg-bolt-elements-background-depth-2 border-e border-bolt-elements-borderColor z-sidebar shadow-xl text-sm"
           >
-            <span className="inline-block i-bolt:chat scale-110" />
-            Start new chat
-          </a>
-        </div>
-        <div className="text-bolt-elements-textPrimary font-medium pl-6 pr-5 my-2">Your Chats</div>
-        <div className="flex-1 overflow-scroll pl-4 pr-5 pb-5">
-          {list.length === 0 && <div className="pl-2 text-bolt-elements-textTertiary">No previous conversations</div>}
-          <DialogRoot open={dialogContent !== null}>
-            {binDates(list).map(({ category, items }) => (
-              <div key={category} className="mt-4 first:mt-0 space-y-1">
-                <div className="text-bolt-elements-textTertiary sticky top-0 z-1 bg-bolt-elements-background-depth-2 pl-2 pt-2 pb-1">
-                  {category}
-                </div>
-                {items.map((item) => (
-                  <HistoryItem key={item.id} item={item} onDelete={() => setDialogContent({ type: 'delete', item })} />
-                ))}
-              </div>
-            ))}
-            <Dialog onBackdrop={closeDialog} onClose={closeDialog}>
-              {dialogContent?.type === 'delete' && (
-                <>
-                  <DialogTitle>Delete Chat?</DialogTitle>
-                  <DialogDescription asChild>
-                    <div>
-                      <p>
-                        You are about to delete <strong>{dialogContent.item.description}</strong>.
-                      </p>
-                      <p className="mt-1">Are you sure you want to delete this chat?</p>
+            <div className="flex items-center justify-between h-[var(--header-height)] px-4">
+              <h2 className="text-base font-semibold text-bolt-elements-textPrimary">{t('menu.title')}</h2>
+              <button
+                type="button"
+                className="i-ph:x text-xl text-bolt-elements-textSecondary hover:text-bolt-elements-textPrimary"
+                aria-label={t('menu.close')}
+                onClick={close}
+              />
+            </div>
+            <div className="px-4 pb-3">
+              <a
+                href={localizeHref('/')}
+                className="flex gap-2 items-center justify-center bg-bolt-elements-button-primary-background text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover font-medium rounded-lg p-2.5 transition-theme"
+              >
+                <span className="i-ph:plus-bold" aria-hidden="true" />
+                {t('menu.newProject')}
+              </a>
+            </div>
+            <div className="flex-1 overflow-auto px-3 pb-5">
+              {list.length === 0 && <div className="px-2 py-4 text-bolt-elements-textTertiary">{t('menu.empty')}</div>}
+              <DialogRoot open={dialogContent !== null}>
+                {binDates(list, t, locale === 'he' ? hebrewDates : undefined).map(({ category, items }) => (
+                  <div key={category} className="mt-4 first:mt-0 space-y-1">
+                    <div className="text-bolt-elements-textTertiary sticky top-0 z-1 bg-bolt-elements-background-depth-2 px-2 pt-2 pb-1">
+                      {category}
                     </div>
-                  </DialogDescription>
-                  <div className="px-5 pb-4 bg-bolt-elements-background-depth-2 flex gap-2 justify-end">
-                    <DialogButton type="secondary" onClick={closeDialog}>
-                      Cancel
-                    </DialogButton>
-                    <DialogButton
-                      type="danger"
-                      onClick={(event) => {
-                        deleteItem(event, dialogContent.item);
-                        closeDialog();
-                      }}
-                    >
-                      Delete
-                    </DialogButton>
+                    {items.map((item) => (
+                      <HistoryItem
+                        key={item.id}
+                        item={item}
+                        href={localizeHref(`/chat/${item.urlId}`)}
+                        deleteLabel={t('menu.deleteLabel')}
+                        onDelete={() => setDialogContent({ type: 'delete', item })}
+                      />
+                    ))}
                   </div>
-                </>
-              )}
-            </Dialog>
-          </DialogRoot>
-        </div>
-        <div className="flex items-center border-t border-bolt-elements-borderColor p-4">
-          <ThemeSwitch className="ml-auto" />
-        </div>
-      </div>
-    </motion.div>
+                ))}
+                <Dialog onBackdrop={closeDialog} onClose={closeDialog}>
+                  {dialogContent?.type === 'delete' && (
+                    <>
+                      <DialogTitle>{t('menu.deleteTitle')}</DialogTitle>
+                      <DialogDescription asChild>
+                        <div>
+                          <p>{t('menu.deleteBody', { name: `“${dialogContent.item.description}”` })}</p>
+                        </div>
+                      </DialogDescription>
+                      <div className="px-5 pb-4 bg-bolt-elements-background-depth-2 flex gap-2 justify-end">
+                        <DialogButton type="secondary" onClick={closeDialog}>
+                          {t('menu.cancel')}
+                        </DialogButton>
+                        <DialogButton
+                          type="danger"
+                          onClick={(event) => {
+                            deleteItem(event, dialogContent.item);
+                            closeDialog();
+                          }}
+                        >
+                          {t('menu.delete')}
+                        </DialogButton>
+                      </div>
+                    </>
+                  )}
+                </Dialog>
+              </DialogRoot>
+            </div>
+            <div className="flex items-center border-t border-bolt-elements-borderColor p-4">
+              <ThemeSwitch className="ms-auto" />
+            </div>
+          </motion.nav>
+        </>
+      )}
+    </AnimatePresence>
   );
 }

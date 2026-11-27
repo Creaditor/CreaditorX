@@ -33,6 +33,11 @@
     var appUrl = new URL(options.url, window.location.href);
     var appOrigin = appUrl.origin;
 
+    // interface language, e.g. 'he' or 'en'; defaults to the visitor's browser language
+    if (options.lang) {
+      appUrl.searchParams.set('lang', options.lang);
+    }
+
     var iframe = document.createElement('iframe');
     iframe.src = appUrl.href;
     iframe.title = options.title || 'CreaditorX';
@@ -60,7 +65,7 @@
           send({ type: MESSAGE.TOKEN, token });
         })
         .catch((error) => {
-          send({ type: MESSAGE.TOKEN_ERROR, message: 'We could not sign you in. Please refresh the page.' });
+          send({ type: MESSAGE.TOKEN_ERROR });
 
           if (typeof options.onError === 'function') {
             options.onError(error);

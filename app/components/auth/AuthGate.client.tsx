@@ -1,6 +1,7 @@
 import { useStore } from '@nanostores/react';
 import { useEffect, type ReactNode } from 'react';
 import { startEmbedBridge } from '~/lib/auth/embed-bridge.client';
+import { useI18n } from '~/lib/i18n';
 import { authStore } from '~/lib/stores/auth';
 
 /**
@@ -9,6 +10,7 @@ import { authStore } from '~/lib/stores/auth';
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const auth = useStore(authStore);
+  const { t } = useI18n();
 
   useEffect(() => {
     startEmbedBridge();
@@ -20,28 +22,36 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (auth.status === 'connecting') {
     return (
-      <GateMessage icon="i-svg-spinners:90-ring-with-bg" title="Connecting to your account…">
-        This only takes a moment.
+      <GateMessage icon="i-svg-spinners:90-ring-with-bg" title={t('auth.connecting.title')}>
+        {t('auth.connecting.body')}
       </GateMessage>
     );
   }
 
   if (auth.status === 'standalone') {
     return (
-      <GateMessage icon="i-ph:sign-in" title="Open this from your account">
-        To start building, open CreaditorX from inside your account (for example, from your SendMsg dashboard).
+      <GateMessage icon="i-ph:sign-in" title={t('auth.standalone.title')}>
+        {t('auth.standalone.body')}
       </GateMessage>
     );
   }
 
+  const errorText =
+    auth.error === 'notAllowed'
+      ? t('auth.error.notAllowed')
+      : auth.error === 'partner'
+        ? t('auth.error.partner')
+        : t('auth.error.timeout');
+
   return (
-    <GateMessage icon="i-ph:warning-circle" title="We couldn't sign you in">
-      <p>{auth.error}</p>
+    <GateMessage icon="i-ph:warning-circle" title={t('auth.error.title')}>
+      <p>{errorText}</p>
       <button
-        className="mt-5 px-4 py-2 rounded-lg bg-bolt-elements-button-primary-background text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover transition-theme"
+        type="button"
+        className="mt-5 px-4 py-2 rounded-lg font-medium bg-bolt-elements-button-primary-background text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover transition-theme"
         onClick={() => window.location.reload()}
       >
-        Try again
+        {t('auth.error.retry')}
       </button>
     </GateMessage>
   );

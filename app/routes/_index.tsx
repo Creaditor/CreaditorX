@@ -4,9 +4,17 @@ import { AuthGate } from '~/components/auth/AuthGate.client';
 import { BaseChat } from '~/components/chat/BaseChat';
 import { Chat } from '~/components/chat/Chat.client';
 import { Header } from '~/components/header/Header';
+import { DEFAULT_LOCALE, isLocale, translate } from '~/lib/i18n';
 
-export const meta: MetaFunction = () => {
-  return [{ title: 'Bolt' }, { name: 'description', content: 'Talk with Bolt, an AI assistant from StackBlitz' }];
+export const meta: MetaFunction = ({ matches }) => {
+  // the root loader decides the language for the whole page
+  const rootData = matches.find((match) => match.id === 'root')?.data as { locale?: unknown } | undefined;
+  const locale = isLocale(rootData?.locale) ? rootData.locale : DEFAULT_LOCALE;
+
+  return [
+    { title: translate(locale, 'app.name') },
+    { name: 'description', content: translate(locale, 'app.description') },
+  ];
 };
 
 export const loader = () => json({});

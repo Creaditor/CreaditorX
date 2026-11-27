@@ -1,5 +1,6 @@
 import { useStore } from '@nanostores/react';
 import { memo, useEffect, useState } from 'react';
+import { useI18n } from '~/lib/i18n';
 import { themeStore, toggleTheme } from '~/lib/stores/theme';
 import { IconButton } from './IconButton';
 
@@ -9,6 +10,7 @@ interface ThemeSwitchProps {
 
 export const ThemeSwitch = memo(({ className }: ThemeSwitchProps) => {
   const theme = useStore(themeStore);
+  const { t } = useI18n();
   const [domLoaded, setDomLoaded] = useState(false);
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export const ThemeSwitch = memo(({ className }: ThemeSwitchProps) => {
         className={className}
         icon={theme === 'dark' ? 'i-ph-sun-dim-duotone' : 'i-ph-moon-stars-duotone'}
         size="xl"
-        title="Toggle Theme"
+        title={t('theme.toggle')}
         onClick={toggleTheme}
       />
     )
