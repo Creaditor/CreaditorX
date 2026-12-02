@@ -1,51 +1,18 @@
-import type { WebContainer } from '@webcontainer/api';
+import type { SandboxClient } from '~/lib/sandbox';
 import type { ITerminal } from '~/types/terminal';
-import { withResolvers } from './promises';
 
-export async function newShellProcess(webcontainer: WebContainer, terminal: ITerminal) {
-  const args: string[] = [];
-
-  // we spawn a JSH process with a fallback cols and rows in case the process is not attached yet to a visible terminal
-  const process = await webcontainer.spawn('/bin/jsh', ['--osc', ...args], {
+/** Opens an interactive terminal in the project's sandbox and wires it to the on-screen one. */
+export async function newShellProcess(sandbox: SandboxClient, terminal: ITerminal) {
+  // fallback size in case the terminal is not visible yet
+  const process = await sandbox.spawn('', {
     terminal: {
       cols: terminal.cols ?? 80,
       rows: terminal.rows ?? 15,
     },
   });
 
-  const input = process.input.getWriter();
-  const output = process.output;
-
-  const jshReady = withResolvers<void>();
-
-  let isInteractive = false;
-
-  output.pipeTo(
-    new WritableStream({
-      write(data) {
-        if (!isInteractive) {
-          const [, osc] = data.match(/\x1b\]654;([^\x07]+)\x07/) || [];
-
-          if (osc === 'interactive') {
-            // wait until we see the interactive OSC
-            isInteractive = true;
-
-            jshReady.resolve();
-          }
-        }
-
-        terminal.write(data);
-      },
-    }),
-  );
-
-  terminal.onData((data) => {
-    if (isInteractive) {
-      input.write(data);
-    }
-  });
-
-  await jshReady.promise;
+  process.onOutput((data) => terminal.write(data));
+  terminal.onData((data) => process.write(data));
 
   return process;
 }

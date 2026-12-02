@@ -1,5 +1,5 @@
-import type { WebContainer } from '@webcontainer/api';
 import { atom } from 'nanostores';
+import type { SandboxClient } from '~/lib/sandbox';
 
 export interface PreviewInfo {
   port: number;
@@ -9,25 +9,25 @@ export interface PreviewInfo {
 
 export class PreviewsStore {
   #availablePreviews = new Map<number, PreviewInfo>();
-  #webcontainer: Promise<WebContainer>;
+  #sandbox: SandboxClient;
 
   previews = atom<PreviewInfo[]>([]);
 
-  constructor(webcontainerPromise: Promise<WebContainer>) {
-    this.#webcontainer = webcontainerPromise;
+  constructor(sandbox: SandboxClient) {
+    this.#sandbox = sandbox;
 
     this.#init();
   }
 
-  async #init() {
-    const webcontainer = await this.#webcontainer;
-
-    webcontainer.on('port', (port, type, url) => {
+  #init() {
+    this.#sandbox.onPort(({ port, type, url = '' }) => {
       let previewInfo = this.#availablePreviews.get(port);
 
-      if (type === 'close' && previewInfo) {
-        this.#availablePreviews.delete(port);
-        this.previews.set(this.previews.get().filter((preview) => preview.port !== port));
+      if (type === 'close') {
+        if (previewInfo) {
+          this.#availablePreviews.delete(port);
+          this.previews.set(this.previews.get().filter((preview) => preview.port !== port));
+        }
 
         return;
       }
@@ -35,12 +35,12 @@ export class PreviewsStore {
       const previews = this.previews.get();
 
       if (!previewInfo) {
-        previewInfo = { port, ready: type === 'open', baseUrl: url };
+        previewInfo = { port, ready: true, baseUrl: url };
         this.#availablePreviews.set(port, previewInfo);
         previews.push(previewInfo);
       }
 
-      previewInfo.ready = type === 'open';
+      previewInfo.ready = true;
       previewInfo.baseUrl = url;
 
       this.previews.set([...previews]);

@@ -2,7 +2,7 @@ import { atom, map, type MapStore, type ReadableAtom, type WritableAtom } from '
 import type { EditorDocument, ScrollPosition } from '~/components/editor/codemirror/CodeMirrorEditor';
 import { ActionRunner } from '~/lib/runtime/action-runner';
 import type { ActionCallbackData, ArtifactCallbackData } from '~/lib/runtime/message-parser';
-import { webcontainer } from '~/lib/webcontainer';
+import { sandbox } from '~/lib/sandbox';
 import type { ITerminal } from '~/types/terminal';
 import { unreachable } from '~/utils/unreachable';
 import { EditorStore } from './editor';
@@ -24,10 +24,10 @@ type Artifacts = MapStore<Record<string, ArtifactState>>;
 export type WorkbenchViewType = 'code' | 'preview';
 
 export class WorkbenchStore {
-  #previewsStore = new PreviewsStore(webcontainer);
-  #filesStore = new FilesStore(webcontainer);
+  #previewsStore = new PreviewsStore(sandbox);
+  #filesStore = new FilesStore(sandbox);
   #editorStore = new EditorStore(this.#filesStore);
-  #terminalStore = new TerminalStore(webcontainer);
+  #terminalStore = new TerminalStore(sandbox);
 
   artifacts: Artifacts = import.meta.hot?.data.artifacts ?? map({});
 
@@ -221,6 +221,9 @@ export class WorkbenchStore {
       return;
     }
 
+    // actions run in the order of the conversation, see ActionRunner
+    const previous = this.#getArtifact(this.artifactIdList[this.artifactIdList.length - 1])?.runner;
+
     if (!this.artifactIdList.includes(messageId)) {
       this.artifactIdList.push(messageId);
     }
@@ -229,7 +232,7 @@ export class WorkbenchStore {
       id,
       title,
       closed: false,
-      runner: new ActionRunner(webcontainer),
+      runner: new ActionRunner(sandbox, previous),
     });
   }
 
