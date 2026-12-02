@@ -1,0 +1,22 @@
+{
+  "name": "creaditorx-sandbox-runner",
+  "description": "Runs CreaditorX user projects on our own servers and serves their live previews",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test src/runner.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "chokidar": "^4.0.3",
+    "jose": "^5.10.0",
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "node-pty": "^1.0.0"
+  }
+}
