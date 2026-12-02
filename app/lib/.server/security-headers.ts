@@ -7,11 +7,4 @@ export function applySecurityHeaders(headers: Headers) {
   headers.set('Content-Security-Policy', `frame-ancestors ${frameAncestors}`);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-
-  /**
-   * Required by the in-browser WebContainer runtime (SharedArrayBuffer).
-   * Remove once the runtime moves to our own server-side sandbox.
-   */
-  headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
-  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
 }

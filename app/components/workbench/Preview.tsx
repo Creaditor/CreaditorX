@@ -1,12 +1,37 @@
 import { useStore } from '@nanostores/react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { IconButton } from '~/components/ui/IconButton';
-import { useI18n } from '~/lib/i18n';
+import { useI18n, type MessageKey } from '~/lib/i18n';
+import { sandboxStatus, type SandboxStatus } from '~/lib/sandbox';
 import { workbenchStore } from '~/lib/stores/workbench';
 import { classNames } from '~/utils/classNames';
 import { PortDropdown } from './PortDropdown';
 
 type Device = 'desktop' | 'mobile';
+
+/** Workspace problems the user has to act on: what to say and what the button does. */
+const BLOCKED: Partial<
+  Record<SandboxStatus, { icon: string; title: MessageKey; body: MessageKey; action: MessageKey }>
+> = {
+  asleep: {
+    icon: 'i-ph:moon-stars',
+    title: 'preview.asleepTitle',
+    body: 'preview.asleepBody',
+    action: 'preview.asleepAction',
+  },
+  busy: {
+    icon: 'i-ph:hourglass-medium',
+    title: 'preview.busyTitle',
+    body: 'preview.busyBody',
+    action: 'preview.retry',
+  },
+  failed: {
+    icon: 'i-ph:plugs',
+    title: 'preview.failedTitle',
+    body: 'preview.failedBody',
+    action: 'preview.retry',
+  },
+};
 
 export const Preview = memo(() => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -16,13 +41,16 @@ export const Preview = memo(() => {
   const hasSelectedPreview = useRef(false);
   const previews = useStore(workbenchStore.previews);
   const artifacts = useStore(workbenchStore.artifacts);
-  const activePreview = previews[activePreviewIndex];
+  const status = useStore(sandboxStatus);
+  const blocked = BLOCKED[status];
+  const activePreview = blocked ? undefined : previews[activePreviewIndex];
   const { t } = useI18n();
 
   const [iframeUrl, setIframeUrl] = useState<string | undefined>();
 
   // something was requested but the preview is not running yet
   const isStarting = !activePreview && Object.keys(artifacts).length > 0;
+  const isConnecting = status === 'connecting' || status === 'reconnecting';
 
   useEffect(() => {
     setIframeUrl(activePreview?.baseUrl);
@@ -98,8 +126,33 @@ export const Preview = memo(() => {
           }}
         />
       </div>
-      <div className="flex-1 flex justify-center overflow-auto border-t border-bolt-elements-borderColor bg-bolt-elements-background-depth-3">
-        {activePreview ? (
+      <div className="relative flex-1 flex justify-center overflow-auto border-t border-bolt-elements-borderColor bg-bolt-elements-background-depth-3">
+        {activePreview && status === 'reconnecting' && (
+          <div
+            role="status"
+            className="absolute top-3 z-1 flex items-center gap-2 px-3 py-1.5 rounded-full shadow-md text-sm bg-bolt-elements-background-depth-1 text-bolt-elements-textPrimary border border-bolt-elements-borderColor"
+          >
+            <span className="i-svg-spinners:90-ring-with-bg" aria-hidden="true" />
+            {t('preview.reconnecting')}
+          </div>
+        )}
+        {blocked ? (
+          <div className="flex flex-col w-full h-full justify-center items-center gap-3 p-6 text-center bg-bolt-elements-background-depth-1">
+            <div
+              className={classNames('text-4xl text-bolt-elements-item-contentAccent', blocked.icon)}
+              aria-hidden="true"
+            />
+            <div className="text-lg font-medium text-bolt-elements-textPrimary">{t(blocked.title)}</div>
+            <p className="max-w-xs text-bolt-elements-textSecondary">{t(blocked.body)}</p>
+            <button
+              type="button"
+              className="mt-2 px-4 py-2 rounded-lg font-medium bg-bolt-elements-button-primary-background text-bolt-elements-button-primary-text hover:bg-bolt-elements-button-primary-backgroundHover transition-theme"
+              onClick={() => window.location.reload()}
+            >
+              {t(blocked.action)}
+            </button>
+          </div>
+        ) : activePreview ? (
           <iframe
             ref={iframeRef}
             title={t('header.app')}
@@ -114,14 +167,20 @@ export const Preview = memo(() => {
             <div
               className={classNames(
                 'text-4xl text-bolt-elements-item-contentAccent',
-                isStarting ? 'i-svg-spinners:90-ring-with-bg' : 'i-ph:magic-wand',
+                isStarting || isConnecting ? 'i-svg-spinners:90-ring-with-bg' : 'i-ph:magic-wand',
               )}
               aria-hidden="true"
             />
             <div className="text-lg font-medium text-bolt-elements-textPrimary">
-              {isStarting ? t('preview.starting') : t('preview.emptyTitle')}
+              {isConnecting
+                ? t(status === 'reconnecting' ? 'preview.reconnecting' : 'preview.connecting')
+                : isStarting
+                  ? t('preview.starting')
+                  : t('preview.emptyTitle')}
             </div>
-            {!isStarting && <p className="max-w-xs text-bolt-elements-textSecondary">{t('preview.emptyBody')}</p>}
+            {!isStarting && !isConnecting && (
+              <p className="max-w-xs text-bolt-elements-textSecondary">{t('preview.emptyBody')}</p>
+            )}
           </div>
         )}
       </div>

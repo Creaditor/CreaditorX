@@ -1,4 +1,4 @@
-import { WebContainer } from '@webcontainer/api';
+import type { SandboxClient } from '~/lib/sandbox';
 import { map, type MapStore } from 'nanostores';
 import * as nodePath from 'node:path';
 import type { BoltAction } from '~/types/actions';
@@ -33,14 +33,39 @@ export type ActionStateUpdate =
 
 type ActionsMap = MapStore<Record<string, ActionState>>;
 
+/**
+ * A message never waits longer than this for the messages before it. It only matters
+ * when an earlier message is stuck, for example behind a server started mid-way.
+ */
+const MAX_WAIT_FOR_PREVIOUS_MS = 2 * 60 * 1000;
+
 export class ActionRunner {
-  #webcontainer: Promise<WebContainer>;
-  #currentExecutionPromise: Promise<void> = Promise.resolve();
+  #sandbox: SandboxClient;
+  #currentExecutionPromise: Promise<void>;
+
+  /**
+   * Resolves when the next message's actions may start: everything submitted so far
+   * is done, except that a trailing shell command only needs to have started (it is
+   * usually the dev server, which never ends).
+   */
+  #handoff: Promise<void>;
 
   actions: ActionsMap = map({});
 
-  constructor(webcontainerPromise: Promise<WebContainer>) {
-    this.#webcontainer = webcontainerPromise;
+  /**
+   * @param previous The runner of the message before this one. Its actions go first,
+   * so that when a saved conversation is replayed all at once, a newer version of a
+   * file can never be overwritten by an older one.
+   */
+  constructor(sandbox: SandboxClient, previous?: ActionRunner) {
+    this.#sandbox = sandbox;
+
+    const turn = previous
+      ? Promise.race([previous.#handoff, new Promise<void>((resolve) => setTimeout(resolve, MAX_WAIT_FOR_PREVIOUS_MS))])
+      : Promise.resolve();
+
+    this.#currentExecutionPromise = turn;
+    this.#handoff = turn;
   }
 
   addAction(data: ActionCallbackData) {
@@ -86,13 +111,23 @@ export class ActionRunner {
 
     this.#updateAction(actionId, { ...action, ...data.action, executed: true });
 
+    let markStarted!: () => void;
+
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+
     this.#currentExecutionPromise = this.#currentExecutionPromise
       .then(() => {
+        markStarted();
+
         return this.#executeAction(actionId);
       })
       .catch((error) => {
         console.error('Action failed:', error);
       });
+
+    this.#handoff = data.action.type === 'shell' ? started : this.#currentExecutionPromise;
   }
 
   async #executeAction(actionId: string) {
@@ -126,23 +161,15 @@ export class ActionRunner {
       unreachable('Expected shell action');
     }
 
-    const webcontainer = await this.#webcontainer;
-
-    const process = await webcontainer.spawn('jsh', ['-c', action.content], {
-      env: { npm_config_yes: true },
-    });
+    const process = await this.#sandbox.spawn(action.content);
 
     action.abortSignal.addEventListener('abort', () => {
       process.kill();
     });
 
-    process.output.pipeTo(
-      new WritableStream({
-        write(data) {
-          console.log(data);
-        },
-      }),
-    );
+    process.onOutput((data) => {
+      console.log(data);
+    });
 
     const exitCode = await process.exit;
 
@@ -154,8 +181,6 @@ export class ActionRunner {
       unreachable('Expected file action');
     }
 
-    const webcontainer = await this.#webcontainer;
-
     let folder = nodePath.dirname(action.filePath);
 
     // remove trailing slashes
@@ -163,7 +188,7 @@ export class ActionRunner {
 
     if (folder !== '.') {
       try {
-        await webcontainer.fs.mkdir(folder, { recursive: true });
+        await this.#sandbox.fs.mkdir(folder);
         logger.debug('Created folder', folder);
       } catch (error) {
         logger.error('Failed to create folder\n\n', error);
@@ -171,7 +196,7 @@ export class ActionRunner {
     }
 
     try {
-      await webcontainer.fs.writeFile(action.filePath, action.content);
+      await this.#sandbox.fs.writeFile(action.filePath, action.content);
       logger.debug(`File written ${action.filePath}`);
     } catch (error) {
       logger.error('Failed to write file\n\n', error);
