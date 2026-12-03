@@ -48,6 +48,62 @@ export function readTokenClaims(token: string): EmbedTokenClaims | null {
   }
 }
 
+/**
+ * How the partner wants CreaditorX to look inside its product: its own logo instead of
+ * ours. Set by the partner page in `CreaditorX.mount({ logo, logoDark, brandName })`.
+ */
+export interface EmbedBrand {
+  /** address of the logo image */
+  logo: string;
+
+  /** a version of the logo for dark backgrounds; `logo` is used when missing */
+  logoDark?: string;
+
+  /** the partner product's name, read out by screen readers */
+  name?: string;
+}
+
+const MAX_LOGO_URL_LENGTH = 2000;
+const MAX_BRAND_NAME_LENGTH = 60;
+
+function readLogoUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > MAX_LOGO_URL_LENGTH) {
+    return undefined;
+  }
+
+  try {
+    const url = new URL(value);
+
+    // only real web addresses: never javascript:, data: or anything else
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Checks the branding sent by the partner page. Returns undefined when there is no
+ * usable logo, in which case CreaditorX shows its own.
+ */
+export function readBrand(value: unknown): EmbedBrand | undefined {
+  if (!value || typeof value !== 'object') {
+    return undefined;
+  }
+
+  const { logo, logoDark, name } = value as Record<string, unknown>;
+  const logoUrl = readLogoUrl(logo);
+
+  if (!logoUrl) {
+    return undefined;
+  }
+
+  return {
+    logo: logoUrl,
+    logoDark: readLogoUrl(logoDark),
+    name: typeof name === 'string' ? name.trim().slice(0, MAX_BRAND_NAME_LENGTH) || undefined : undefined,
+  };
+}
+
 export function normalizeOrigin(origin: string) {
   return origin.trim().replace(/\/+$/, '').toLowerCase();
 }

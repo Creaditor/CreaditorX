@@ -1,4 +1,5 @@
 import { map } from 'nanostores';
+import type { EmbedBrand } from '~/lib/auth/embed-protocol';
 
 /**
  * - connecting: waiting for the partner page to send a token
@@ -18,6 +19,9 @@ export interface AuthState {
   embedOrigin?: string;
   userId?: string;
   expiresAt?: number;
+
+  /** the partner's own logo, when its page asked for one */
+  brand?: EmbedBrand;
 
   /** why sign-in failed; shown to the user in their language */
   error?: AuthError;
