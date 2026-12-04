@@ -38,6 +38,28 @@
       appUrl.searchParams.set('lang', options.lang);
     }
 
+    /**
+     * Optional: the partner's own logo, shown in place of the CreaditorX one, or
+     * `logo: false` for no logo. Addresses may be relative to the partner page; they are
+     * sent to the iframe as full addresses.
+     */
+    function absoluteUrl(value) {
+      try {
+        return value ? new URL(value, window.location.href).href : undefined;
+      } catch (error) {
+        return undefined;
+      }
+    }
+
+    var brand;
+
+    if (options.logo === false) {
+      // no logo at all, for a page that already shows its own
+      brand = { logo: false };
+    } else if (options.logo) {
+      brand = { logo: absoluteUrl(options.logo), logoDark: absoluteUrl(options.logoDark), name: options.brandName };
+    }
+
     var iframe = document.createElement('iframe');
     iframe.src = appUrl.href;
     iframe.title = options.title || 'CreaditorX';
@@ -62,7 +84,7 @@
             throw new Error('tokenProvider returned no token');
           }
 
-          send({ type: MESSAGE.TOKEN, token });
+          send({ type: MESSAGE.TOKEN, token, brand });
         })
         .catch((error) => {
           send({ type: MESSAGE.TOKEN_ERROR });

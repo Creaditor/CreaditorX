@@ -36,9 +36,25 @@ The token lives only in memory. It is never written to a URL, cookie, or browser
     },
     lang: 'he', // optional: interface language ('en' or 'he'); defaults to the browser language
     onError: (error) => console.error(error), // optional
+
+    // optional: show your product's logo in place of the CreaditorX one
+    logo: '/images/your-logo.png',
+    logoDark: '/images/your-logo-on-dark.png', // optional: used in dark mode
+    brandName: 'Your product', // optional: read out by screen readers
   });
 </script>
 ```
+
+### Your own logo
+
+With `logo`, CreaditorX shows your logo at the top instead of its own. The address may be
+relative to your page. Use an image that works about 32 pixels tall and up to 176 wide;
+SVG or a PNG at twice that size looks sharp. If your logo is dark, also give `logoDark`
+(a light version), because users can switch CreaditorX to dark mode. If the image cannot
+be loaded, the CreaditorX logo is shown.
+
+If your page already shows your logo right next to CreaditorX (a side menu, a top bar),
+pass `logo: false` and CreaditorX shows no logo at all. SendMsg does this.
 
 ### SendMsg
 

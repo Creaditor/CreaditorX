@@ -1,4 +1,4 @@
-import { EMBED_MESSAGE, normalizeOrigin, readTokenClaims } from './embed-protocol';
+import { EMBED_MESSAGE, normalizeOrigin, readBrand, readTokenClaims } from './embed-protocol';
 import { authStore } from '~/lib/stores/auth';
 import { createScopedLogger } from '~/utils/logger';
 
@@ -85,6 +85,7 @@ function handleMessage(event: MessageEvent) {
       embedOrigin: origin,
       userId: claims.sub,
       expiresAt: claims.exp,
+      brand: readBrand((event.data as { brand?: unknown }).brand),
     });
 
     scheduleRefresh(claims.exp);
