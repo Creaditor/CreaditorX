@@ -53,6 +53,9 @@ SVG or a PNG at twice that size looks sharp. If your logo is dark, also give `lo
 (a light version), because users can switch CreaditorX to dark mode. If the image cannot
 be loaded, the CreaditorX logo is shown.
 
+If your page already shows your logo right next to CreaditorX (a side menu, a top bar),
+pass `logo: false` and CreaditorX shows no logo at all. SendMsg does this.
+
 ### SendMsg
 
 SendMsg already has the server part: `functionMaster.aspx/MintCdtrEmbedToken`, used today by the

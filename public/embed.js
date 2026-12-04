@@ -39,8 +39,9 @@
     }
 
     /**
-     * Optional: the partner's own logo, shown in place of the CreaditorX one. Addresses
-     * may be relative to the partner page; they are sent to the iframe as full addresses.
+     * Optional: the partner's own logo, shown in place of the CreaditorX one, or
+     * `logo: false` for no logo. Addresses may be relative to the partner page; they are
+     * sent to the iframe as full addresses.
      */
     function absoluteUrl(value) {
       try {
@@ -50,9 +51,14 @@
       }
     }
 
-    var brand = options.logo
-      ? { logo: absoluteUrl(options.logo), logoDark: absoluteUrl(options.logoDark), name: options.brandName }
-      : undefined;
+    var brand;
+
+    if (options.logo === false) {
+      // no logo at all, for a page that already shows its own
+      brand = { logo: false };
+    } else if (options.logo) {
+      brand = { logo: absoluteUrl(options.logo), logoDark: absoluteUrl(options.logoDark), name: options.brandName };
+    }
 
     var iframe = document.createElement('iframe');
     iframe.src = appUrl.href;

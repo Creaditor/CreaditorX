@@ -50,11 +50,15 @@ export function readTokenClaims(token: string): EmbedTokenClaims | null {
 
 /**
  * How the partner wants CreaditorX to look inside its product: its own logo instead of
- * ours. Set by the partner page in `CreaditorX.mount({ logo, logoDark, brandName })`.
+ * ours, or no logo at all. Set by the partner page in
+ * `CreaditorX.mount({ logo, logoDark, brandName })`; `logo: false` means no logo.
  */
 export interface EmbedBrand {
+  /** show no logo at all, for a partner page that already carries its own */
+  hidden?: boolean;
+
   /** address of the logo image */
-  logo: string;
+  logo?: string;
 
   /** a version of the logo for dark backgrounds; `logo` is used when missing */
   logoDark?: string;
@@ -82,8 +86,8 @@ function readLogoUrl(value: unknown): string | undefined {
 }
 
 /**
- * Checks the branding sent by the partner page. Returns undefined when there is no
- * usable logo, in which case CreaditorX shows its own.
+ * Checks the branding sent by the partner page. Returns undefined when it asks for
+ * nothing usable, in which case CreaditorX shows its own logo.
  */
 export function readBrand(value: unknown): EmbedBrand | undefined {
   if (!value || typeof value !== 'object') {
@@ -91,6 +95,11 @@ export function readBrand(value: unknown): EmbedBrand | undefined {
   }
 
   const { logo, logoDark, name } = value as Record<string, unknown>;
+
+  if (logo === false) {
+    return { hidden: true };
+  }
+
   const logoUrl = readLogoUrl(logo);
 
   if (!logoUrl) {

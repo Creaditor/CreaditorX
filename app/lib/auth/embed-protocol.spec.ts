@@ -24,6 +24,15 @@ describe('readBrand', () => {
     expect(readBrand({ logo: 42 })).toBeUndefined();
   });
 
+  it('hides the logo when the partner passes logo: false', () => {
+    expect(readBrand({ logo: false })).toEqual({ hidden: true });
+    expect(readBrand({ logo: false, name: 'SendMsg' })).toEqual({ hidden: true });
+
+    // only the exact value false hides it; other empty values mean "no preference"
+    expect(readBrand({ logo: '' })).toBeUndefined();
+    expect(readBrand({ logo: null })).toBeUndefined();
+  });
+
   it('refuses addresses that are not web addresses', () => {
     expect(readBrand({ logo: 'javascript:alert(1)' })).toBeUndefined();
     expect(readBrand({ logo: 'data:image/svg+xml,<svg onload=alert(1)>' })).toBeUndefined();

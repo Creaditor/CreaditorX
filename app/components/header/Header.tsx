@@ -21,6 +21,9 @@ export function Header() {
   const wantedLogo = brand && ((theme === 'dark' && brand.logoDark) || brand.logo);
   const brandLogo = wantedLogo !== brokenLogo ? wantedLogo : undefined;
 
+  // a partner whose page already carries its own logo can ask for none here
+  const logoHidden = !!brand?.hidden;
+
   return (
     <header
       className={classNames(
@@ -44,7 +47,7 @@ export function Header() {
       )}
       <a
         href={localizeHref('/')}
-        className={classNames('flex items-center gap-2 z-logo shrink-0', {
+        className={classNames('items-center gap-2 z-logo shrink-0', logoHidden ? 'hidden' : 'flex', {
           // until the partner page has answered we do not know whose logo to show
           invisible: status === 'connecting',
         })}
